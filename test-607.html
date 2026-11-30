@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="zh-Hant-HK">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>607 IT PREFECT 登記測試</title>
+<style>
+:root{font:16px/1.55 system-ui,"PingFang HK",sans-serif;color:#14283e;background:#eef3f8}
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0}header{position:sticky;top:0;z-index:2;background:#14283e;color:#fff;border-bottom:4px solid #56d2b9;padding:14px 18px}header div,main{max-width:880px;margin:auto}header div{display:flex;gap:10px;align-items:center;justify-content:space-between}h1{font-size:clamp(1.5rem,5vw,2.25rem);margin:0}main{padding:18px 12px}section,details{background:white;border:1px solid #cedbe5;border-radius:13px;padding:20px;margin-bottom:14px}.notice{background:#fff7db;border-color:#dcb755}details ol{padding-left:22px}summary{cursor:pointer;font-weight:700}h2{font-size:1.25rem;margin:0 0 12px}label{display:block;font-weight:650;margin-bottom:10px}input,select,button{font:inherit;border-radius:7px;min-height:40px;padding:7px 10px}input,select{display:block;width:min(100%,420px);border:1px solid #718798;background:white;color:inherit}button{border:1px solid #08756c;background:#08756c;color:#fff;font-weight:700;cursor:pointer}button.alt{background:white;color:#163448;border-color:#879eab}button:disabled{opacity:.65}button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #25a696;outline-offset:2px}.actions{display:flex;gap:8px;flex-wrap:wrap}.student{padding:10px;background:#e9f6f4;border-radius:8px}.status{min-height:1.5em;margin:5px 0 10px}.error{color:#9d231f}.table{overflow-x:auto}table{width:100%;border-collapse:collapse;min-width:555px;text-align:left}th,td{padding:8px;border-bottom:1px solid #cedbe5}.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:10px 0}.grid button{min-height:40px;padding:3px}.grid button[aria-pressed=true]{background:#08756c;color:white}.month-nav{display:flex;justify-content:space-between;align-items:center;gap:4px;margin-top:9px}.month-nav button{padding-inline:7px}.empty{display:none}
+</style>
+</head>
+<body>
+<header><div><h1>607 IT PREFECT</h1><button class="alt" id="logout" hidden>登出</button></div></header>
+<main>
+<section class="notice"><strong>測試版，只用虛構資料</strong><br>IT Prefect 測試密碼：<code>607-demo</code>　管理員測試密碼：<code>607-demo-admin</code><br>學生 SID：<code>20990001</code> 或 <code>20990002</code></section>
+<details>
+<summary>電腦室使用規則</summary>
+<ol>
+<li><strong>嚴禁飲食</strong>：請勿攜帶任何食物或飲料進入（包括樽裝水）。</li>
+<li><strong>嚴禁打機</strong>：只限用於學習或工作，切勿進行任何電腦或網頁遊戲。</li>
+<li><strong>保持安靜</strong>：室內請保持安靜，切勿喧嘩或追逐。</li>
+<li><strong>愛護設備</strong>：請勿大力敲擊鍵盤滑鼠，或隨意拔插電線。</li>
+<li><strong>切勿亂動設定</strong>：未經許可，嚴禁安裝軟體、下載檔案或更改系統設定。</li>
+<li><strong>注意網路安全</strong>：嚴禁瀏覽不良網站；使用後請務必登出個人帳號。</li>
+<li><strong>故障請通報</strong>：如遇電腦故障，請立即通知管理員，切勿自行修理。</li>
+<li><strong>維持整潔</strong>：離開時請關機、把椅子推回原位，並帶走個人物品。</li>
+</ol>
+</details>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+<section id="login">
+<h2>登入</h2>
+<form id="loginForm"><label>測試密碼 <input type="password" name="password" required autocomplete="current-password"></label><button>登入</button></form>
+</section>
+<section id="registration" hidden>
+<h2>學生登記</h2>
+<form id="lookupForm"><label>學生 SID 或完整姓名 <input name="query" required maxlength="150"></label><button>查找</button></form>
+<form id="visitForm" hidden>
+<p id="currentStudent" class="student"></p>
+<label>座位編號 <input name="seat" required maxlength="12" placeholder="例如 PC-12"></label>
+<label>違規項目 <select name="violation"></select></label>
+<label>違規詳情 <input name="note" maxlength="160" placeholder="選擇「其他」時必填"></label>
+<div class="actions"><button>儲存</button><button type="button" class="alt" id="cancelEdit">取消</button></div>
+</form>
+</section>
+<section id="history" hidden>
+<div class="actions"><h2 id="dayTitle">今日登記</h2><button class="alt" id="refresh">重新整理</button></div>
+<div id="calendar" hidden>
+<h3>管理員月曆</h3>
+<div class="month-nav"><button type="button" class="alt" id="prevMonth">上個月</button><strong id="monthTitle"></strong><button type="button" class="alt" id="nextMonth">下個月</button></div>
+<div class="grid" aria-hidden="true"><span>日</span><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span></div>
+<div class="grid" id="days"></div>
+</div>
+<div class="table"><table><thead><tr><th>時間</th><th>姓名</th><th>班別學號</th><th>座位</th><th>違規</th><th>詳情</th><th>操作</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p id="empty">暫無紀錄。</p>
+</section>
+</main>
+<script>
+'use strict';
+const endpoint = 'https://script.google.com/macros/s/AKfycbzYvhEYhehAwZIJFrvOXXrRFy_hytn0EV_Trot1sZm2yn8IwgYArV5aL3xyNx0zj7p8_Q/exec';
+const labels = {none:'無違規',food:'飲食',games:'打機',noise:'喧嘩',equipment:'不當使用設備',settings:'擅改設定',network:'不當瀏覽',other:'其他'};
+const get = id => document.getElementById(id);
+const controls = get('visitForm').elements;
+const clock = new Intl.DateTimeFormat('zh-HK',{timeZone:'Asia/Hong_Kong',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+let session = null, match = null, correction = null, today = '', selectedDay = '', month = '', requestVersion = 0;
+for (const [key,label] of Object.entries(labels)) controls.violation.add(new Option(label,key));
+function notice(message, error = false) {
+  get('status').textContent = message;
+  get('status').classList.toggle('error', error);
+}
+function setSession(value) {
+  requestVersion++;
+  session = value;
+  today = value?.today || '';
+  selectedDay = today;
+  month = today.slice(0,7);
+  closeForm();
+  get('lookupForm').reset();
+  get('rows').replaceChildren();
+  get('days').replaceChildren();
+  get('login').hidden = Boolean(value);
+  for (const id of ['logout','registration','history']) get(id).hidden = !value;
+  get('calendar').hidden = value?.role !== 'admin';
+}
+async function api(action, payload = {}) {
+  const current = session;
+  const response = await fetch(endpoint, {
+    method:'POST',credentials:'omit',headers:{'Content-Type':'text/plain;charset=UTF-8'},
+    body:JSON.stringify({action,token:current?.token,...payload}),signal:AbortSignal.timeout(15000)
+  });
+  if (!response.ok) throw new Error('連線失敗，請稍後再試。');
+  const data = await response.json();
+  if (data.expired && session === current) setSession(null);
+  if (data.error) throw new Error(data.error);
+  return data;
+}
+function bindForm(id, handler) {
+  get(id).addEventListener('submit', async event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const button = form.querySelector('button');
+    if (button.disabled) return;
+    button.disabled = true;
+    notice('處理中…');
+    try { await handler(Object.fromEntries(new FormData(form)), form); }
+    catch (error) { notice(error.message, true); }
+    finally { button.disabled = false; }
+  });
+}
+function closeForm() {
+  correction = null;
+  match = null;
+  get('visitForm').reset();
+  get('visitForm').hidden = true;
+  controls.note.required = false;
+}
+function openForm(record, edit) {
+  closeForm();
+  const student = edit ? record : record.student;
+  if (edit) {
+    correction = record;
+    controls.seat.value = record.seat;
+    controls.violation.value = record.violation;
+    controls.note.value = record.note;
+  } else match = record;
+  controls.note.required = controls.violation.value === 'other';
+  get('currentStudent').textContent = student.name + '｜' + student.class_name + ' (' + student.class_number + ')｜' + clock.format(new Date(record.entered_at));
+  get('visitForm').hidden = false;
+  controls.seat.focus();
+}
+controls.violation.addEventListener('change', () => { controls.note.required = controls.violation.value === 'other'; });
+get('cancelEdit').addEventListener('click', closeForm);
+async function refreshHistory() {
+  const version = ++requestVersion;
+  const role = session?.role;
+  if (!role) return;
+  const selected = selectedDay;
+  const data = await api('history', role === 'admin' ? {day:selected} : {});
+  if (requestVersion !== version) return;
+  today = data.today;
+  get('dayTitle').textContent = data.day + ' 登記紀錄';
+  const rows = document.createDocumentFragment();
+  for (const record of data.records) {
+    const tr = document.createElement('tr');
+    for (const value of [clock.format(new Date(record.entered_at)),record.name,record.class_name+' ('+record.class_number+')',record.seat,labels[record.violation],record.note]) {
+      const td = tr.insertCell();
+      td.textContent = value;
+    }
+    const cell = tr.insertCell();
+    if (data.day === today) {
+      const edit = document.createElement('button');
+      edit.type = 'button'; edit.className = 'alt'; edit.textContent = '編輯';
+      edit.addEventListener('click', () => openForm(record,true));
+      cell.append(edit);
+    }
+    rows.append(tr);
+  }
+  get('rows').replaceChildren(rows);
+  get('empty').hidden = data.records.length > 0;
+}
+async function refreshCalendar() {
+  const target = month;
+  const current = session;
+  if (current?.role !== 'admin') return;
+  const {counts} = await api('month',{month:target});
+  if (current !== session || target !== month) return;
+  const [year, number] = target.split('-').map(Number);
+  const firstDay = new Date(Date.UTC(year,number-1,1)).getUTCDay();
+  const total = new Date(Date.UTC(year,number,0)).getUTCDate();
+  const cells = document.createDocumentFragment();
+  get('monthTitle').textContent = year + ' 年 ' + number + ' 月';
+  for (let blank=0; blank<firstDay; blank++) cells.append(document.createElement('span'));
+  for (let day=1; day<=total; day++) {
+    const date = month + '-' + String(day).padStart(2,'0');
+    const button = document.createElement('button');
+    button.className = 'alt'; button.type = 'button';
+    button.textContent = counts[date] ? day+' · '+counts[date] : String(day);
+    button.setAttribute('aria-pressed',String(selectedDay === date));
+    button.addEventListener('click', () => {
+      selectedDay = date;
+      for (const item of get('days').querySelectorAll('button')) item.setAttribute('aria-pressed',String(item===button));
+      refreshHistory().catch(error => notice(error.message,true));
+    });
+    cells.append(button);
+  }
+  get('days').replaceChildren(cells);
+}
+function moveMonth(offset) {
+  const [year, number] = month.split('-').map(Number);
+  month = new Date(Date.UTC(year, number-1+offset, 1)).toISOString().slice(0,7);
+  refreshCalendar().catch(error => notice(error.message,true));
+}
+get('prevMonth').addEventListener('click', () => moveMonth(-1));
+get('nextMonth').addEventListener('click', () => moveMonth(1));
+get('refresh').addEventListener('click', () => Promise.all([refreshHistory(),refreshCalendar()]).catch(error => notice(error.message,true)));
+get('logout').addEventListener('click', async () => {
+  try { await api('logout'); } catch {}
+  setSession(null);
+  notice('已登出。');
+});
+bindForm('loginForm',async ({password},form) => {
+  setSession(await api('login',{password}));
+  form.reset();
+  notice('已登入測試版。');
+  await Promise.all([refreshHistory(),refreshCalendar()]);
+});
+bindForm('lookupForm',async ({query}) => {
+  openForm(await api('lookup',{query}),false);
+  notice('已找到測試學生。');
+});
+bindForm('visitForm',async (input) => {
+  if (correction) {
+    const {id,seat,violation,note} = correction;
+    await api('edit',{...input,id,previous:JSON.stringify([seat,violation,note])});
+  } else if (match) await api('save',{...input,lookup:match.lookup});
+  closeForm();
+  notice('已儲存測試紀錄。');
+  await Promise.all([refreshHistory(),refreshCalendar()]);
+});
+</script>
+</body>
+</html>
