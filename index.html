@@ -8,6 +8,7 @@
 <style>
 :root{font:16px/1.55 system-ui,"PingFang HK",sans-serif;color:#14283e;background:#eef3f8}
 *{box-sizing:border-box}[hidden]{display:none!important}body{margin:0}header{position:sticky;top:0;z-index:2;background:#14283e;color:#fff;border-bottom:4px solid #56d2b9;padding:14px 18px}header div,main{max-width:880px;margin:auto}header div{display:flex;gap:10px;align-items:center;justify-content:space-between}h1{font-size:clamp(1.5rem,5vw,2.25rem);margin:0}main{padding:18px 12px}section,details{background:white;border:1px solid #cedbe5;border-radius:13px;padding:20px;margin-bottom:14px}.notice{background:#fff7db;border-color:#dcb755}details ol{padding-left:22px}summary{cursor:pointer;font-weight:700}h2{font-size:1.25rem;margin:0 0 12px}label{display:block;font-weight:650;margin-bottom:10px}input,select,button{font:inherit;border-radius:7px;min-height:40px;padding:7px 10px}input,select{display:block;width:min(100%,420px);border:1px solid #718798;background:white;color:inherit}button{border:1px solid #08756c;background:#08756c;color:#fff;font-weight:700;cursor:pointer}button.alt{background:white;color:#163448;border-color:#879eab}button:disabled{opacity:.65}button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #25a696;outline-offset:2px}.actions{display:flex;gap:8px;flex-wrap:wrap}.student{padding:10px;background:#e9f6f4;border-radius:8px}.status{min-height:1.5em;margin:5px 0 10px}.error{color:#9d231f}.table{overflow-x:auto}table{width:100%;border-collapse:collapse;min-width:555px;text-align:left}th,td{padding:8px;border-bottom:1px solid #cedbe5}.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:10px 0}.grid button{min-height:40px;padding:3px}.grid button[aria-pressed=true]{background:#08756c;color:white}.month-nav{display:flex;justify-content:space-between;align-items:center;gap:4px;margin-top:9px}.month-nav button{padding-inline:7px}.empty{display:none}
+.recent-violations{margin:10px 0 16px;padding:12px;border:1px solid #e3c575;border-radius:8px;background:#fff8e3;color:#4e3716}.recent-violations ul{margin:6px 0 0;padding-left:20px}.recent-violations li{overflow-wrap:anywhere}.record-actions{display:flex;gap:4px;flex-wrap:wrap}.record-actions button{white-space:nowrap}
 </style>
 </head>
 <body>
@@ -38,6 +39,7 @@
 <div id="matches" class="actions"></div>
 <form id="visitForm" hidden>
 <p id="currentStudent" class="student"></p>
+<div id="recentViolations" class="recent-violations" hidden><strong>最近一個月違規紀錄</strong><ul id="violationItems"></ul></div>
 <label>座位編號 <input name="seat" required maxlength="12" placeholder="例如 PC-12"></label>
 <label>違規項目 <select name="violation"></select></label>
 <label>違規詳情 <input name="note" maxlength="160" placeholder="選擇「其他」時必填"></label>
@@ -115,6 +117,8 @@ function closeForm() {
   get('visitForm').reset();
   get('visitForm').hidden = true;
   controls.note.required = false;
+  get('recentViolations').hidden = true;
+  get('violationItems').replaceChildren();
 }
 function openForm(record, edit) {
   closeForm();
@@ -126,7 +130,16 @@ function openForm(record, edit) {
     controls.note.value = record.note;
   } else match = record;
   controls.note.required = controls.violation.value === 'other';
-  get('currentStudent').textContent = student.name + '｜' + student.class_name + ' (' + student.class_number + ')｜' + clock.format(new Date(record.entered_at));
+  const date = edit && record.day ? record.day + ' ' : '';
+  get('currentStudent').textContent = student.name + '｜' + student.class_name + ' (' + student.class_number + ')｜' + date + clock.format(new Date(record.entered_at));
+  if (!edit && Array.isArray(record.violations) && record.violations.length) {
+    for (const item of record.violations) {
+      const li = document.createElement('li');
+      li.textContent = item.day + '｜' + (labels[item.violation] || item.violation) + (item.note ? '：' + item.note : '');
+      get('violationItems').append(li);
+    }
+    get('recentViolations').hidden = false;
+  }
   get('visitForm').hidden = false;
   controls.seat.focus();
 }
@@ -149,11 +162,32 @@ async function refreshHistory() {
       td.textContent = value;
     }
     const cell = tr.insertCell();
-    if (data.day === today) {
+    if (role === 'admin' || data.day === today) {
       const edit = document.createElement('button');
       edit.type = 'button'; edit.className = 'alt'; edit.textContent = '編輯';
       edit.addEventListener('click', () => openForm(record,true));
-      cell.append(edit);
+      const actions = document.createElement('div');
+      actions.className = 'record-actions';
+      actions.append(edit);
+      if (record.mail_status === 'pending') {
+        const retry = document.createElement('button');
+        retry.type = 'button'; retry.className = 'alt'; retry.textContent = '補發電郵';
+        retry.addEventListener('click', async () => {
+          retry.disabled = true;
+          try {
+            const result = await api('notify', {id:record.id});
+            notice(result.warning || (result.notified ? '違規電郵已送出。' : '這筆紀錄毋須補發電郵。'), Boolean(result.warning));
+            await refreshHistory();
+          } catch (error) { notice(error.message, true); }
+          finally { retry.disabled = false; }
+        });
+        actions.append(retry);
+      } else if (record.mail_status === 'sending') {
+        const pending = document.createElement('span');
+        pending.textContent = '電郵待核對';
+        actions.append(pending);
+      }
+      cell.append(actions);
     }
     rows.append(tr);
   }
@@ -180,6 +214,7 @@ async function refreshCalendar() {
     button.setAttribute('aria-pressed',String(selectedDay === date));
     button.addEventListener('click', () => {
       selectedDay = date;
+      closeForm();
       for (const item of get('days').querySelectorAll('button')) item.setAttribute('aria-pressed',String(item===button));
       refreshHistory().catch(error => notice(error.message,true));
     });
@@ -227,14 +262,17 @@ async function showLookup(query) {
 }
 bindForm('lookupForm', async ({query}) => showLookup(query));
 bindForm('visitForm',async (input) => {
+  let result;
   if (correction) {
     const {id,seat,violation,note} = correction;
-    await api('edit',{...input,id,previous:JSON.stringify([seat,violation,note])});
-  } else if (match) await api('save',{...input,lookup:match.lookup});
+    result = await api('edit',{...input,id,previous:JSON.stringify([seat,violation,note])});
+  } else if (match) result = await api('save',{...input,lookup:match.lookup});
+  if (!result) return;
   closeForm();
-  notice('已儲存登記。');
+  notice(result.warning || (result.notified ? '已儲存登記，違規電郵已送出。' : '已儲存登記。'), Boolean(result.warning));
   await Promise.all([refreshHistory(),refreshCalendar()]);
 });
 </script>
 </body>
 </html>
+
