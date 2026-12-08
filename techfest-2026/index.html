@@ -9,10 +9,10 @@ header p{margin:0;color:var(--cyan);font-weight:750;letter-spacing:.11em}h1{font
 section p{color:var(--muted)}a{display:inline-block;background:var(--cyan);color:#072628;border-radius:8px;padding:10px 14px;margin:0 6px 6px 0;font-weight:750;text-decoration:none}a:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}[hidden]{display:none!important}
 </style>
 <header><div><p>翁中科技節</p><h1>網絡空間・次元突破</h1></div></header>
-<main><section><h2>攤位評分平台</h2><p id="pending">正式評分平台尚待學校帳戶開通。可以先試用操作示範。</p><p id="ready" hidden>攤位老師使用共用密碼。統籌老師使用獲授權的學校帳戶及統籌密碼。正式網址仍在驗證中。</p><a id="live" hidden>正式登入（待驗證）</a> <a href="./demo.html">開啟操作示範</a></section></main>
+<main><section><h2>攤位評分平台</h2><p id="pending">正式評分平台尚待學校帳戶開通。可以先試用操作示範。</p><p id="ready" hidden>攤位老師使用共用密碼。統籌老師使用獲授權的學校帳戶及統籌密碼。</p><a id="live" hidden>正式登入</a> <a href="./demo.html">操作示範（虛構資料）</a></section></main>
 <script>
-const deployment = "https://script.google.com/macros/s/AKfycbwsu1CezJuf34gP6KtzBG_ZiykPHFveCXeixDK_xuTe2sFgkzqLyqj4cmHUuLsdduCOuA/exec";
-if (deployment.startsWith('https://script.google.com/macros/s/') && deployment.endsWith('/exec')) {
+const deployment = "https://script.google.com/a/macros/stfa-yyc.edu.hk/s/AKfycbwsu1CezJuf34gP6KtzBG_ZiykPHFveCXeixDK_xuTe2sFgkzqLyqj4cmHUuLsdduCOuA/exec";
+if (deployment.startsWith('https://script.google.com/a/macros/stfa-yyc.edu.hk/s/') && deployment.endsWith('/exec')) {
  const link = document.getElementById('live'); link.href = deployment; link.hidden = false;
  document.getElementById('ready').hidden = false;
  document.getElementById('pending').hidden = true;
