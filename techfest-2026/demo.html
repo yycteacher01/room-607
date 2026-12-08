@@ -58,7 +58,7 @@ header .meta{color:#e1e9f1}
     <div id="meta" class="meta"></div>
     <button type="button" id="logout" hidden>登出</button>
   </header>
-  <div id="demo" class="demo" hidden>操作示範｜使用虛構學生，示範 SID 為 S001、S002、S003。示範密碼為 demo，重新整理會重設。</div>
+  <div id="demo" class="demo" hidden>操作示範｜使用虛構學生，示範代號為特務001、特務002、特務003。示範密碼為 demo，重新整理會重設。</div>
   <nav id="tabs" aria-label="功能" hidden>
     <button type="button" id="scoreTab" aria-pressed="true">攤位評分</button>
     <button type="button" id="totalTab" aria-pressed="false">統籌總表</button>
@@ -84,7 +84,7 @@ header .meta{color:#e1e9f1}
       </div>
       <div class="inline">
         <div class="field">
-          <label for="sid">學生編號 SID</label>
+          <label for="sid" id="sidLabel">學生特務代號</label>
           <input id="sid" required maxlength="40" autocomplete="off" spellcheck="false" aria-describedby="hint">
         </div>
         <button type="submit" id="check">核對學生</button>
@@ -216,8 +216,10 @@ function showRecord(result, saved = false) {
   selected = null;
   const {student,score,participated} = result;
   const attendance = attendanceBooth();
-  $('studentName').textContent = student.name;
-  $('studentDetails').textContent = student.cls+' 班 · '+student.no+' 號 · SID '+student.sid;
+  $('studentName').textContent = student.name || student.code;
+  $('studentDetails').hidden = !config.admin;
+  $('studentDetails').textContent = config.admin
+    ? student.cls+' 班 · '+student.no+' 號 · SID '+student.sid+(student.code ? ' · '+student.code : '') : '';
   $('participationCount').textContent = '（'+participated.length+'）';
   $('noParticipation').hidden = participated.length > 0;
   $('participated').replaceChildren(...participated.map(name => {
@@ -266,7 +268,7 @@ async function save(action) {
   setBusy(true);
   notice('正在儲存…');
   try {
-    const result = await call('saveScore',{sid:record.student.sid,booth:$('booth').value,
+    const result = await call('saveScore',{sid:record.student.sid || record.student.code,booth:$('booth').value,
       revision:record.score?.id || '',value:selected,reason,action});
     showRecord(result,true);
     notice(result.score ? (attendanceBooth() ? '已記錄 '+result.student.name+' 參與 AI Cinema。' : '已儲存 '+result.student.name+' 的 '+result.score.value+' 分。') : '已撤銷紀錄。');
@@ -281,13 +283,13 @@ async function save(action) {
 }
 function matches() {
   const query = $('filter').value.trim().toUpperCase();
-  return tableData.filter(row => [row.cls,row.sid,row.name,row.no].some(value => value.toUpperCase().includes(query)));
+  return tableData.filter(row => [row.cls,row.sid,row.name,row.no,row.code].some(value => value.toUpperCase().includes(query)));
 }
 function headers() {
-  return ['班別','學號','學生姓名','SID',...config.booths.map(b => b.name),'總分','已評攤位'];
+  return ['班別','學號','學生姓名','SID','特務代號',...config.booths.map(b => b.name),'總分','已評攤位'];
 }
 function cells(row) {
-  return [row.cls,row.no,row.name,row.sid,...row.values,...row.attendance.map(value => value ? '已參與' : null),row.total,row.count];
+  return [row.cls,row.no,row.name,row.sid,row.code,...row.values,...row.attendance.map(value => value ? '已參與' : null),row.total,row.count];
 }
 function render() {
   const shown = matches();
@@ -345,7 +347,9 @@ function download() {
 }
 function start(result) {
   config = result;
-  $('meta').textContent = '香港日期 '+config.today+' · '+config.codes.join('、')+' · '+config.email;
+  $('meta').textContent = ['香港日期 '+config.today,config.codes.join('、'),config.email].filter(Boolean).join(' · ');
+  $('sidLabel').textContent = config.admin ? '特務代號或學生編號 SID' : '學生特務代號';
+  $('sid').placeholder = '特務007';
 
   const row = document.createElement('tr');
   headers().forEach(label => {
@@ -388,9 +392,9 @@ points.forEach(value => {
   $('scores').append(button);
 });
 const demoStudents = [
-  {sid:'S001',cls:'2A',no:'01',name:'示範學生甲'},
-  {sid:'S002',cls:'2A',no:'02',name:'示範學生乙'},
-  {sid:'S003',cls:'4B',no:'03',name:'示範學生丙'}
+  {sid:'S001',code:'特務001',cls:'2A',no:'01',name:'示範學生甲'},
+  {sid:'S002',code:'特務002',cls:'2A',no:'02',name:'示範學生乙'},
+  {sid:'S003',code:'特務003',cls:'4B',no:'03',name:'示範學生丙'}
 ];
 const demoScores = new Map([
   ['S002|top',{value:8,time:'2026-12-16 10:01:02',id:'sample1'}],
@@ -411,8 +415,8 @@ function demoCall(method, args) {
       count:values.filter(v => v !== null).length};
   });
   const input = method === 'lookup' ? {sid:args[0],booth:args[1]} : args[0];
-  const student = demoStudents.find(s => s.sid === input.sid.trim().toUpperCase());
-  if (!student) throw new Error('找不到此 SID。示範可用 S001、S002 或 S003。');
+  const student = demoStudents.find(s => s.code === input.sid.trim() || (config.admin && s.sid === input.sid.trim().toUpperCase()));
+  if (!student) throw new Error('找不到此代號。示範可用特務001、特務002 或特務003。');
   const key = student.sid+'|'+input.booth;
   const attendance = demoData.booths.some(b => b.id === input.booth && b.attendance);
   let score = demoScores.get(key) || null;
@@ -432,7 +436,7 @@ function demoCall(method, args) {
     }
   }
   const participated = demoData.booths.filter(b => demoScores.has(student.sid+'|'+b.id)).map(b => b.name);
-  return {student,score,participated};
+  return {student:config.admin ? student : {code:student.code},score,participated};
 }
 
 $('demo').hidden = !demoData;
