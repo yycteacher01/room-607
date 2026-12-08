@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>翁中科技節｜攤位評分</title>
+<style>
+:root{color-scheme:light;--bg:#eef3f8;--panel:#fff;--line:#aabdcf;--ink:#14283e;--muted:#4f6478;--mint:#08756c;--error:#9d231f;--radius:16px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,"PingFang TC","Microsoft JhengHei",sans-serif;min-height:100vh}
+main{max-width:920px;margin:auto;padding:0 16px 48px}
+header{margin-bottom:20px;border-bottom:4px solid #56d2b9;padding:20px 16px;background:#14283e;color:white;border-radius:0 0 12px 12px}
+header p{margin:0;color:#a0ede1;font-weight:700}
+h1{font-size:clamp(1.75rem,5vw,2.6rem);line-height:1.18;margin:.3em 0}
+h2{font-size:1.25rem;margin:0 0 14px}
+.meta,small{color:var(--muted);overflow-wrap:anywhere}
+nav,.inline,.actions{display:flex;align-items:end;gap:10px;flex-wrap:wrap}
+nav{margin-bottom:16px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:clamp(15px,4vw,25px);margin-bottom:16px}
+label{display:block;color:var(--muted);margin-bottom:6px;font-weight:600}
+input,select,button{min-height:46px;font:inherit;color:inherit;border:1px solid var(--line);border-radius:10px;padding:9px 12px;background:#fff}
+select,input{width:100%}
+input::placeholder{color:#9aaac2}
+button{cursor:pointer;font-weight:700}
+button:hover:not(:disabled){border-color:var(--mint)}
+button:disabled{opacity:.55;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
+.primary,button[aria-pressed=true]{background:var(--mint);color:#fff;border-color:var(--mint)}
+.field{flex:1;min-width:130px}
+.stack{display:grid;gap:15px}
+.scores{display:grid;grid-template-columns:repeat(6,1fr);gap:7px;margin:8px 0 16px}
+.scores button{font-size:1.15rem;padding:8px 2px}
+.student{font-size:1.45rem;font-weight:750;margin:0}
+#message{min-height:24px;margin:10px 0 16px;color:var(--mint)}
+#message.error{color:var(--error)}
+.danger{color:var(--error)}
+.tablewrap{overflow:auto;margin-top:12px}
+table{border-collapse:collapse;width:100%;white-space:nowrap}
+td,th{text-align:left;padding:10px;border-bottom:1px solid var(--line)}
+th{color:var(--muted)}
+td:nth-child(n+4),th:nth-child(n+4){text-align:center}
+.demo{background:#e1f0ef;padding:10px 14px;border-radius:9px;margin:0 0 16px}
+[hidden]{display:none!important}
+header .meta{color:#e1e9f1}
+#logout{margin-top:10px;color:#14283e}
+#loginForm{max-width:480px}
+.participation{background:#e9f6f4;padding:12px;border-radius:9px;margin:14px 0}
+.participation ul{margin:4px 0 0;padding-left:24px}
+.participation p{margin:0}
+#reasonWrap{margin-bottom:10px}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <p>翁中科技節</p>
+    <h1>網絡空間・次元突破</h1>
+    <div id="meta" class="meta"></div>
+    <button type="button" id="logout" hidden>登出</button>
+  </header>
+  <div id="demo" class="demo" hidden>操作示範｜使用虛構學生，示範 SID 為 S001、S002、S003。示範密碼為 demo，重新整理會重設。</div>
+  <nav id="tabs" aria-label="功能" hidden>
+    <button type="button" id="scoreTab" aria-pressed="true">攤位評分</button>
+    <button type="button" id="totalTab" aria-pressed="false">統籌總表</button>
+  </nav>
+  <div id="message" role="status" aria-live="polite"></div>
+  <form id="loginForm" class="box stack">
+    <h2>登入評分平台</h2>
+    <div>
+      <label for="role">登入身分</label>
+      <select id="role"><option value="staff">攤位老師</option><option value="admin">統籌老師</option></select>
+    </div>
+    <div>
+      <label for="password">密碼</label>
+      <input id="password" type="password" inputmode="text" autocomplete="current-password" maxlength="200" required>
+    </div>
+    <button type="submit" id="signIn" class="primary">登入</button>
+  </form>
+  <section id="scoring" hidden>
+    <form id="checkForm" class="box stack">
+      <div>
+        <label for="booth">攤位</label>
+        <select id="booth" required></select>
+      </div>
+      <div class="inline">
+        <div class="field">
+          <label for="sid">學生編號 SID</label>
+          <input id="sid" required maxlength="40" autocomplete="off" spellcheck="false" aria-describedby="hint">
+        </div>
+        <button type="submit" id="check">核對學生</button>
+      </div>
+      <small id="hint" hidden></small>
+    </form>
+    <section id="studentCard" class="box" hidden aria-label="評分資料">
+      <p class="student" id="studentName"></p>
+      <small id="studentDetails"></small>
+      <div class="participation">
+        <strong>已參與攤位 <span id="participationCount"></span></strong>
+        <ul id="participated"></ul>
+        <p id="noParticipation" hidden>暫無紀錄</p>
+      </div>
+      <p id="existing" hidden></p>
+      <div id="entry" hidden>
+        <p id="scoreLabel">選擇分數</p>
+        <div id="scores" class="scores" role="group" aria-labelledby="scoreLabel"></div>
+        <div id="reasonWrap" hidden>
+          <label for="reason">更正或撤銷原因</label>
+          <input id="reason" maxlength="200" autocomplete="off">
+        </div>
+      </div>
+      <div class="actions">
+        <button type="button" id="save" class="primary" hidden>儲存分數</button>
+        <button type="button" id="void" class="danger" hidden>撤銷分數</button>
+        <button type="button" id="next">下一位學生</button>
+      </div>
+    </section>
+  </section>
+  <section id="summary" hidden class="box">
+    <h2>全校累積總分</h2>
+    <div class="inline">
+      <div class="field"><label for="filter">搜尋班別、姓名或 SID</label><input id="filter" autocomplete="off"></div>
+      <button type="button" id="refresh">更新總表</button>
+      <button type="button" id="download" disabled>下載 CSV</button>
+    </div>
+    <p id="overview" class="meta"></p>
+    <div class="tablewrap" tabindex="0" aria-label="各攤位分數及總分">
+      <table><thead id="headers"></thead><tbody id="rows"></tbody></table>
+    </div>
+  </section>
+</main>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const points = [0,2,4,6,8,10];
+const demoData = {"name":"翁中科技節 —— 網絡空間・次元突破","today":"2026-12-16","email":"示範帳戶","codes":["示範"],"booths":[{"id":"top","name":"AI Spinning Top","duties":[["LML"],["WML3","CKC3","ISL"],["WML3","CKC3"]]},{"id":"robot","name":"AI 機械人探索站 —— 雙 AI 互動體驗","duties":[["CKC3"],["CN"],["YCH"]]},{"id":"zero","name":"AI 城市危機 PROJECT ZERO","duties":[["CMY"],["CMY"],["LML"]]},{"id":"ar","name":"AR 藝術體驗","duties":[["HLW"],["WHF"],["WHF"]]},{"id":"accounting","name":"小財神夜市：會計挑戰","duties":[["TCH"],["TCH"],["TCH"]]},{"id":"marketing","name":"生活中的市場營銷策略","duties":[[],["LMY"],[]]},{"id":"thanks","name":"孝・由心出發 AI 動畫感恩之旅","duties":[[],["WCT"],[]]},{"id":"cinema","name":"AI Cinema","attendance":true,"duties":[["WCT"],["WCT"],["LML"]]}],"allowed":["top","robot","zero","ar","accounting","marketing","thanks","cinema"]};
+let config, record, selected, tableData = [];
+let busy = false;
+let session = '';
+let lookupToken = 0;
+let summaryToken = 0;
+
+function call(method, ...args) {
+  if (demoData) return Promise.resolve().then(() => demoCall(method,args));
+  if (!['login','logout'].includes(method)) args.unshift(session);
+  return new Promise((resolve,reject) => {
+    google.script.run.withSuccessHandler(resolve).withFailureHandler(reject)[method](...args);
+  });
+}
+function notice(text = '', error = false) {
+  $('message').textContent = text;
+  $('message').classList.toggle('error',error);
+}
+function errorMessage(error) {
+  const message = error.message || '操作失敗，請重新核對後再試。';
+  if (session && /登入已[逾失]/.test(message)) resetLogin();
+  notice(message,true);
+}
+function resetLogin() {
+  session = '';
+  summaryToken++;
+  clearRecord();
+  tableData = [];
+  $('rows').replaceChildren();
+  $('headers').replaceChildren();
+  $('booth').replaceChildren();
+  ['tabs','scoring','summary','logout'].forEach(id => $(id).hidden = true);
+  $('meta').textContent = '';
+  $('sid').value = '';
+  $('filter').value = '';
+  $('loginForm').hidden = false;
+}
+async function signIn(event) {
+  event.preventDefault();
+  $('signIn').disabled = true;
+  notice('正在登入…');
+  try {
+    const result = await call('login',$('password').value,$('role').value);
+    session = result.token;
+    $('loginForm').hidden = true;
+    $('logout').hidden = false;
+    start(result.info);
+  } catch (error) { errorMessage(error); }
+  finally { $('password').value = ''; $('signIn').disabled = false; }
+}
+async function signOut() {
+  if (busy) return;
+  const token = session;
+  resetLogin();
+  notice();
+  try { await call('logout',token); } catch (_) {}
+}
+function setBusy(value) {
+  busy = value;
+  ['check','sid','booth','save','void','next','scoreTab','totalTab','logout'].forEach(id => $(id).disabled = value);
+  $('save').disabled = value || (!attendanceBooth() && selected == null);
+}
+function clearRecord() {
+  lookupToken++;
+  record = null;
+  selected = null;
+  $('studentCard').hidden = true;
+}
+function updateBooth() {
+  clearRecord();
+  const active = config.allowed.includes($('booth').value);
+  $('hint').hidden = active;
+  $('hint').textContent = config.admin ? '可查閱和更正已有分數。按當日活動安排開放新增評分。' : '';
+  if (!$('booth').value) $('hint').textContent = '今天沒有開放給你的計分攤位。';
+  $('sid').disabled = $('check').disabled = !$('booth').value;
+}
+function attendanceBooth() {
+  return Boolean(config?.booths.find(booth => booth.id === $('booth').value)?.attendance);
+}
+function showRecord(result, saved = false) {
+  record = result;
+  selected = null;
+  const {student,score,participated} = result;
+  const attendance = attendanceBooth();
+  $('studentName').textContent = student.name;
+  $('studentDetails').textContent = student.cls+' 班 · '+student.no+' 號 · SID '+student.sid;
+  $('participationCount').textContent = '（'+participated.length+'）';
+  $('noParticipation').hidden = participated.length > 0;
+  $('participated').replaceChildren(...participated.map(name => {
+    const item = document.createElement('li');
+    item.textContent = name;
+    return item;
+  }));
+  $('existing').hidden = !score;
+  $('existing').textContent = !score ? '' : (attendance ? '已記錄參與' : '已記錄 '+score.value+' 分')+' · '+score.time;
+  const editable = !saved && (score ? config.admin : config.allowed.includes($('booth').value));
+  $('entry').hidden = !editable;
+  $('save').hidden = !editable || (attendance && Boolean(score));
+  $('scores').hidden = $('scoreLabel').hidden = attendance;
+  $('save').textContent = attendance ? '記錄參與' : (score ? '儲存更正' : '儲存分數');
+  $('void').textContent = attendance ? '撤銷參與' : '撤銷分數';
+  $('reasonWrap').hidden = $('void').hidden = !editable || !score;
+  $('reason').value = '';
+  Array.from($('scores').children).forEach(b => b.setAttribute('aria-pressed','false'));
+  $('save').disabled = !attendance;
+  $('studentCard').hidden = false;
+}
+async function checkStudent(event) {
+  event.preventDefault();
+  if (busy || !$('booth').value) return;
+  clearRecord();
+  const request = lookupToken;
+  setBusy(true);
+  notice('正在核對學生…');
+  try {
+    const result = await call('lookup',$('sid').value,$('booth').value);
+    if (request !== lookupToken) return;
+    showRecord(result);
+    notice(result.score && !config.admin ? '此攤位已有紀錄。如需更正，請聯絡統籌。' : '');
+  } catch (error) { errorMessage(error); }
+  finally { setBusy(false); }
+}
+async function save(action) {
+  if (busy || !record || (action !== 'void' && !attendanceBooth() && selected == null)) return;
+  const reason = $('reason').value.trim();
+  if (record.score && !reason) {
+    notice('請填寫更正或撤銷原因。',true);
+    $('reason').focus();
+    return;
+  }
+  if (action === 'void' && !window.confirm(attendanceBooth() ? '撤銷此學生的參與紀錄？' : '撤銷此學生的攤位分數？')) return;
+  setBusy(true);
+  notice('正在儲存…');
+  try {
+    const result = await call('saveScore',{sid:record.student.sid,booth:$('booth').value,
+      revision:record.score?.id || '',value:selected,reason,action});
+    showRecord(result,true);
+    notice(result.score ? (attendanceBooth() ? '已記錄 '+result.student.name+' 參與 AI Cinema。' : '已儲存 '+result.student.name+' 的 '+result.score.value+' 分。') : '已撤銷紀錄。');
+    $('next').disabled = false;
+    $('next').focus();
+  } catch (error) {
+    clearRecord();
+    errorMessage(error);
+  } finally {
+    setBusy(false);
+  }
+}
+function matches() {
+  const query = $('filter').value.trim().toUpperCase();
+  return tableData.filter(row => [row.cls,row.sid,row.name,row.no].some(value => value.toUpperCase().includes(query)));
+}
+function headers() {
+  return ['班別','學號','學生姓名','SID',...config.booths.map(b => b.name),'總分','已評攤位'];
+}
+function cells(row) {
+  return [row.cls,row.no,row.name,row.sid,...row.values,...row.attendance.map(value => value ? '已參與' : null),row.total,row.count];
+}
+function render() {
+  const shown = matches();
+  const body = document.createDocumentFragment();
+  shown.forEach(row => {
+    const tr = document.createElement('tr');
+    cells(row).forEach(value => {
+      const cell = tr.insertCell();
+      cell.textContent = value ?? '—';
+    });
+    body.append(tr);
+  });
+  $('rows').replaceChildren(body);
+  $('overview').textContent = '顯示 '+shown.length+' 位學生，共 '+tableData.length+' 位。— 代表尚無紀錄。';
+  $('download').disabled = !shown.length;
+}
+async function getTotals() {
+  const request = ++summaryToken;
+  $('refresh').disabled = true;
+  notice('正在讀取總表…');
+  try {
+    const data = await call('dashboard');
+    if (request !== summaryToken) return;
+    tableData = data.sort((a,b) => b.total-a.total || b.count-a.count ||
+      a.cls.localeCompare(b.cls,'zh-HK',{numeric:true}) || a.no.localeCompare(b.no,'zh-HK',{numeric:true}));
+    render();
+    notice();
+  } catch (error) { if (request === summaryToken) errorMessage(error); }
+  finally { if (request === summaryToken) $('refresh').disabled = false; }
+}
+function tab(summary) {
+  $('scoreTab').setAttribute('aria-pressed',String(!summary));
+  $('totalTab').setAttribute('aria-pressed',String(summary));
+  $('scoring').hidden = summary;
+  $('summary').hidden = !summary;
+  notice();
+  if (summary) getTotals();
+  else summaryToken++;
+}
+function download() {
+  const quote = value => {
+    let text = String(value ?? '');
+    if (typeof value === 'string' && /^[\s\uFEFF]*[=+@\-]/.test(text)) text = "'"+text;
+    return '"'+text.replace(/"/g,'""')+'"';
+  };
+  const csv = [headers(),...matches().map(cells)].map(row => row.map(quote).join(',')).join('\r\n');
+  const url = URL.createObjectURL(new Blob(['\uFEFF',csv],{type:'text/csv;charset=utf-8'}));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = '科技節計分_'+config.today+'.csv';
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url),1000);
+}
+function start(result) {
+  config = result;
+  $('meta').textContent = '香港日期 '+config.today+' · '+config.codes.join('、')+' · '+config.email;
+
+  const row = document.createElement('tr');
+  headers().forEach(label => {
+    const th = document.createElement('th');
+    th.scope = 'col';
+    th.textContent = label;
+    row.append(th);
+  });
+  $('headers').replaceChildren(row);
+  const allowed = config.booths.filter(b => config.allowed.includes(b.id));
+  const other = config.admin ? config.booths.filter(b => !config.allowed.includes(b.id)) : [];
+  allowed.concat(other).forEach(b => $('booth').add(new Option(b.name,b.id)));
+  if (!$('booth').options.length) $('booth').add(new Option('今天沒有當值攤位',''));
+  $('tabs').hidden = !config.admin;
+  updateBooth();
+  tab(false);
+}
+$('checkForm').addEventListener('submit',checkStudent);
+$('booth').addEventListener('change',() => { updateBooth(); notice(); });
+$('sid').addEventListener('input',() => { clearRecord(); notice(); });
+$('next').addEventListener('click',() => { $('sid').value = ''; clearRecord(); $('sid').focus(); });
+$('save').addEventListener('click',() => save('save'));
+$('void').addEventListener('click',() => save('void'));
+$('scoreTab').addEventListener('click',() => tab(false));
+$('totalTab').addEventListener('click',() => tab(true));
+$('refresh').addEventListener('click',getTotals);
+$('filter').addEventListener('input',render);
+$('download').addEventListener('click',download);
+points.forEach(value => {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = value;
+  button.setAttribute('aria-pressed','false');
+  button.addEventListener('click',() => {
+    if (busy) return;
+    selected = value;
+    Array.from($('scores').children).forEach(b => b.setAttribute('aria-pressed',String(b === button)));
+    $('save').disabled = false;
+  });
+  $('scores').append(button);
+});
+const demoStudents = [
+  {sid:'S001',cls:'2A',no:'01',name:'示範學生甲'},
+  {sid:'S002',cls:'2A',no:'02',name:'示範學生乙'},
+  {sid:'S003',cls:'4B',no:'03',name:'示範學生丙'}
+];
+const demoScores = new Map([
+  ['S002|top',{value:8,time:'2026-12-16 10:01:02',id:'sample1'}],
+  ['S002|ar',{value:0,time:'2026-12-16 10:05:06',id:'sample2'}],
+  ['S002|cinema',{value:null,time:'2026-12-16 10:06:00',id:'sample4'}],
+  ['S003|robot',{value:10,time:'2026-12-16 10:13:14',id:'sample3'}]
+]);
+function demoCall(method, args) {
+  if (method === 'login') {
+    if (args[0] !== 'demo') throw new Error('請輸入示範密碼 demo。');
+    return {token:'demo',info:{...demoData,admin:args[1] === 'admin'}};
+  }
+  if (method === 'logout') return;
+  if (method === 'dashboard') return demoStudents.map(student => {
+    const values = demoData.booths.filter(b => !b.attendance).map(b => demoScores.get(student.sid+'|'+b.id)?.value ?? null);
+    const attendance = demoData.booths.filter(b => b.attendance).map(b => demoScores.has(student.sid+'|'+b.id));
+    return {...student,values,attendance,total:values.reduce((sum,v) => sum+(v ?? 0),0),
+      count:values.filter(v => v !== null).length};
+  });
+  const input = method === 'lookup' ? {sid:args[0],booth:args[1]} : args[0];
+  const student = demoStudents.find(s => s.sid === input.sid.trim().toUpperCase());
+  if (!student) throw new Error('找不到此 SID。示範可用 S001、S002 或 S003。');
+  const key = student.sid+'|'+input.booth;
+  const attendance = demoData.booths.some(b => b.id === input.booth && b.attendance);
+  let score = demoScores.get(key) || null;
+  if (method === 'saveScore') {
+    if ((score?.id || '') !== input.revision) throw new Error('請重新核對學生及分數。');
+    if (score && !config.admin) throw new Error('此攤位已有紀錄。');
+    if (score && !input.reason) throw new Error('請填寫更正或撤銷原因。');
+    if (input.action === 'void') {
+      demoScores.delete(key);
+      score = null;
+    } else {
+      if (score && (attendance || score.value === input.value)) throw new Error('此攤位已有相同紀錄。');
+      if (!attendance && !points.includes(input.value)) throw new Error('請選擇有效分數。');
+      score = {id:String(Date.now()),value:attendance ? null : input.value,time:'2026-12-16 '+new Date()
+        .toLocaleTimeString('en-GB',{timeZone:'Asia/Hong_Kong',hour12:false})};
+      demoScores.set(key,score);
+    }
+  }
+  const participated = demoData.booths.filter(b => demoScores.has(student.sid+'|'+b.id)).map(b => b.name);
+  return {student,score,participated};
+}
+
+$('demo').hidden = !demoData;
+$('loginForm').addEventListener('submit',signIn);
+$('logout').addEventListener('click',signOut);
+</script>
+</body>
+</html>
