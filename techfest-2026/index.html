@@ -3,9 +3,9 @@
 <title>翁中科技節｜攤位評分</title>
 <style>:root{font:16px/1.55 system-ui,sans-serif;color:#14283e;background:#eef3f8}body{margin:0}header{background:#14283e;color:white;border-bottom:4px solid #56d2b9;padding:18px}header div,main{max-width:880px;margin:auto}header p{color:#a0ede1;margin:0}h1{font-size:clamp(1.55rem,5vw,2.3rem);margin:0}main{padding:20px 14px}section{background:white;border:1px solid #aabdcf;border-radius:13px;padding:20px}h2{margin:0;font-size:1.25rem}a{display:inline-block;background:#08756c;color:white;border-radius:8px;padding:9px 14px;text-decoration:none;font-weight:700}[hidden]{display:none!important}</style>
 <header><div><p>翁中科技節</p><h1>網絡空間・次元突破</h1></div></header>
-<main><section><h2>攤位評分平台</h2><p id="pending">正式評分平台尚待學校帳戶開通。可以先試用操作示範。</p><p id="ready" hidden>請使用獲授權的學校帳戶及平台密碼登入。</p><a id="live" hidden>登入正式平台</a> <a href="./demo.html">開啟操作示範</a></section></main>
+<main><section><h2>攤位評分平台</h2><p id="pending">正式評分平台尚待學校帳戶開通。可以先試用操作示範。</p><p id="ready" hidden>攤位老師使用共用密碼。統籌老師使用獲授權的學校帳戶及統籌密碼。正式網址仍在驗證中。</p><a id="live" hidden>正式登入（待驗證）</a> <a href="./demo.html">開啟操作示範</a></section></main>
 <script>
-const deployment = ''; // PASTE_EXEC_URL
+const deployment = "https://script.google.com/macros/s/AKfycbwsu1CezJuf34gP6KtzBG_ZiykPHFveCXeixDK_xuTe2sFgkzqLyqj4cmHUuLsdduCOuA/exec";
 if (deployment.startsWith('https://script.google.com/macros/s/') && deployment.endsWith('/exec')) {
  const link = document.getElementById('live'); link.href = deployment; link.hidden = false;
  document.getElementById('ready').hidden = false;
