@@ -81,6 +81,12 @@ td:nth-child(n+4),th:nth-child(n+4){text-align:center}
 .participation ul{margin:4px 0 0;padding-left:24px}
 .participation p{margin:0}
 #reasonWrap{margin-bottom:10px}
+#leaderboard th,#leaderboard td{text-align:center;width:33.33%}
+#leaderboard td{font-size:clamp(1rem,4vw,1.4rem);font-weight:750;font-variant-numeric:tabular-nums}
+#leaderboard td:first-child{color:var(--violet)}
+#leaderboard td:nth-child(2){color:var(--blue)}
+#leaderboard td:last-child{color:var(--mint)}
+#leaderboard td:only-child{color:var(--muted);width:auto;font-size:1rem;font-weight:normal}
 </style>
 </head>
 <body>
@@ -94,7 +100,8 @@ td:nth-child(n+4),th:nth-child(n+4){text-align:center}
   <div id="demo" class="demo" hidden>操作示範｜使用虛構學生，示範 SID 為 S001、S002、S003。示範密碼為 demo，重新整理會重設。</div>
   <nav id="tabs" aria-label="功能" hidden>
     <button type="button" id="scoreTab" aria-pressed="true">攤位評分</button>
-    <button type="button" id="totalTab" aria-pressed="false">統籌總表</button>
+    <button type="button" id="leaderboardTab" aria-pressed="false">排行榜</button>
+    <button type="button" id="totalTab" hidden aria-pressed="false">統籌總表</button>
   </nav>
   <div id="message" role="status" aria-live="polite"></div>
   <form id="loginForm" class="box stack">
@@ -153,6 +160,18 @@ td:nth-child(n+4),th:nth-child(n+4){text-align:center}
       </div>
     </section>
   </section>
+  <section id="leaderboard" hidden class="box" aria-labelledby="leaderboardHeading">
+    <div class="inline">
+      <h2 class="field" id="leaderboardHeading">排行榜</h2>
+      <button type="button" id="refreshLeaderboard">更新排行榜</button>
+    </div>
+    <div class="tablewrap">
+      <table>
+        <thead><tr><th scope="col">名次</th><th scope="col">特務代號</th><th scope="col">分數</th></tr></thead>
+        <tbody id="leaderboardRows"></tbody>
+      </table>
+    </div>
+  </section>
   <section id="summary" hidden class="box">
     <h2>全校累積總分</h2>
     <div class="inline">
@@ -198,10 +217,11 @@ function resetLogin() {
   summaryToken++;
   clearRecord();
   tableData = [];
+  $('leaderboardRows').replaceChildren();
   $('rows').replaceChildren();
   $('headers').replaceChildren();
   $('booth').replaceChildren();
-  ['tabs','scoring','summary','logout'].forEach(id => $(id).hidden = true);
+  ['tabs','scoring','leaderboard','summary','logout'].forEach(id => $(id).hidden = true);
   $('meta').textContent = '';
   $('sid').value = '';
   $('filter').value = '';
@@ -229,7 +249,7 @@ async function signOut() {
 }
 function setBusy(value) {
   busy = value;
-  ['check','sid','booth','save','void','next','scoreTab','totalTab','logout'].forEach(id => $(id).disabled = value);
+  ['check','sid','booth','save','void','next','scoreTab','leaderboardTab','totalTab','logout'].forEach(id => $(id).disabled = value);
   $('save').disabled = value || (!attendanceBooth() && selected == null);
 }
 function clearRecord() {
@@ -359,14 +379,45 @@ async function getTotals() {
   } catch (error) { if (request === summaryToken) errorMessage(error); }
   finally { if (request === summaryToken) $('refresh').disabled = false; }
 }
-function tab(summary) {
-  $('scoreTab').setAttribute('aria-pressed',String(!summary));
-  $('totalTab').setAttribute('aria-pressed',String(summary));
-  $('scoring').hidden = summary;
-  $('summary').hidden = !summary;
+async function getLeaderboard() {
+  const request = ++summaryToken;
+  $('refreshLeaderboard').disabled = true;
+  $('leaderboardRows').replaceChildren();
+  notice('正在讀取排行榜…');
+  try {
+    const data = await call('leaderboard');
+    if (request !== summaryToken) return;
+    const body = document.createDocumentFragment();
+    data.forEach(({rank,code,total}) => {
+      const row = document.createElement('tr');
+      [rank,code,total].forEach(value => {
+        row.insertCell().textContent = String(value);
+      });
+      body.append(row);
+    });
+    if (!data.length) {
+      const row = document.createElement('tr');
+      const cell = row.insertCell();
+      cell.colSpan = 3;
+      cell.textContent = '暫無排名';
+      body.append(row);
+    }
+    $('leaderboardRows').replaceChildren(body);
+    notice();
+  } catch (error) { if (request === summaryToken) errorMessage(error); }
+  finally { if (request === summaryToken) $('refreshLeaderboard').disabled = false; }
+}
+function tab(view) {
+  summaryToken++;
+  [['scoreTab','scoring'],['leaderboardTab','leaderboard'],['totalTab','summary']]
+    .forEach(([button,section]) => {
+      const active = section === view;
+      $(button).setAttribute('aria-pressed',String(active));
+      $(section).hidden = !active;
+    });
   notice();
-  if (summary) getTotals();
-  else summaryToken++;
+  if (view === 'summary') getTotals();
+  if (view === 'leaderboard') getLeaderboard();
 }
 function download() {
   const quote = value => {
@@ -401,9 +452,10 @@ function start(result) {
   const other = config.admin ? config.booths.filter(b => !config.allowed.includes(b.id)) : [];
   allowed.concat(other).forEach(b => $('booth').add(new Option(b.name,b.id)));
   if (!$('booth').options.length) $('booth').add(new Option('今天沒有當值攤位',''));
-  $('tabs').hidden = !config.admin;
+  $('tabs').hidden = false;
+  $('totalTab').hidden = !config.admin;
   updateBooth();
-  tab(false);
+  tab('scoring');
 }
 $('checkForm').addEventListener('submit',checkStudent);
 $('booth').addEventListener('change',() => { updateBooth(); notice(); });
@@ -411,8 +463,10 @@ $('sid').addEventListener('input',() => { clearRecord(); notice(); });
 $('next').addEventListener('click',() => { $('sid').value = ''; clearRecord(); $('sid').focus(); });
 $('save').addEventListener('click',() => save('save'));
 $('void').addEventListener('click',() => save('void'));
-$('scoreTab').addEventListener('click',() => tab(false));
-$('totalTab').addEventListener('click',() => tab(true));
+$('scoreTab').addEventListener('click',() => tab('scoring'));
+$('leaderboardTab').addEventListener('click',() => tab('leaderboard'));
+$('refreshLeaderboard').addEventListener('click',getLeaderboard);
+$('totalTab').addEventListener('click',() => tab('summary'));
 $('refresh').addEventListener('click',getTotals);
 $('filter').addEventListener('input',render);
 $('download').addEventListener('click',download);
@@ -446,6 +500,12 @@ function standings_(students, booths, current) {
   return entries;
 }
 
+function leaderboardRows_(entries) {
+  return entries.filter(row => row.rank !== null && row.code)
+    .map(({rank,code,total}) => ({rank,code,total}))
+    .sort((a,b) => a.rank-b.rank || a.code.localeCompare(b.code));
+}
+
 const demoStudents = [
   {sid:'S001',code:'特務001',cls:'2A',no:'01',name:'示範學生甲'},
   {sid:'S002',code:'特務002',cls:'2A',no:'02',name:'示範學生乙'},
@@ -464,6 +524,7 @@ function demoCall(method, args) {
   }
   if (method === 'logout') return;
   const students = new Map(demoStudents.map(student => [student.sid,student]));
+  if (method === 'leaderboard') return leaderboardRows_(standings_(students,demoData.booths,demoScores));
   if (method === 'dashboard') return standings_(students,demoData.booths,demoScores);
   const input = method === 'lookup' ? {sid:args[0],booth:args[1]} : args[0];
   const student = students.get(input.sid.trim().toUpperCase());
